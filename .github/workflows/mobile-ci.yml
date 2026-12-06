@@ -1,0 +1,118 @@
+name: Mobile CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze-test-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Resolve dependencies (locked)
+        run: flutter pub get --enforce-lockfile
+      - name: Verify Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Static analysis
+        run: flutter analyze
+      - name: Run Flutter unit and widget tests
+        run: flutter test
+      - name: Verify API contract compatibility against backend OpenAPI snapshot
+        run: python3 scripts/ci/verify_api_contract.py
+      - name: Run Python CI and release-qualification unit tests
+        run: |
+          python3 -m unittest discover -v -s scripts/ci -p 'test_*.py'
+          python3 -m unittest discover -v -s scripts/release -p 'test_*.py'
+      - name: Check repository mobile release readiness invariants
+        run: python3 -c "from scripts.release.mobile_readiness import inspect_repository; print(inspect_repository('.'))"
+      - name: Secret & signing material leak scan
+        run: |
+          ! git ls-files | grep -E '(key\.properties|\.jks$|\.keystore$|\.p12$|\.mobileprovision$|^\.env$)'
+          ! grep -rnE '(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AKIA[0-9A-Z]{16})' lib test android ios scripts docs contracts
+      - name: Build Web release bundle
+        run: flutter build web --release --dart-define=API_BASE_URL=https://studio.example.invalid/api/v1/
+
+  android-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    needs: analyze-test-contract
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+            pubspec.lock
+      - run: flutter pub get --enforce-lockfile
+      - run: python3 scripts/ci/android_build.py -- flutter build apk --debug --dart-define=API_BASE_URL=https://studio.example.invalid/api/v1/
+      - run: python3 scripts/ci/android_build.py -- flutter build apk --release --dart-define=API_BASE_URL=https://studio.example.invalid/api/v1/
+      - run: python3 scripts/ci/android_build.py -- flutter build appbundle --release --dart-define=API_BASE_URL=https://studio.example.invalid/api/v1/
+      - name: Verify unsigned Android package, API 36 and 16 KiB native alignment
+        run: STUDIO_QUALIFICATION_API_ORIGIN=https://studio.example.invalid/api/v1/ python3 scripts/release/package_android_qualification.py
+      - name: Preserve Android qualification artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-qualification-${{ github.sha }}
+          path: build/android-qualification/
+          if-no-files-found: error
+          retention-days: 14
+
+  ios-compile:
+    runs-on: macos-15-intel
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    timeout-minutes: 35
+    needs: analyze-test-contract
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Record native toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          swift --version
+          flutter --version
+      - run: flutter build ios --simulator --debug --no-codesign --dart-define=API_BASE_URL=https://studio.example.invalid/api/v1/
+      - run: flutter build ios --release --no-codesign --dart-define=API_BASE_URL=https://studio.example.invalid/api/v1/
+      - name: Build unsigned qualification archive (no IPA or provisioning)
+        run: flutter build ipa --release --no-codesign --dart-define=API_BASE_URL=https://studio.example.invalid/api/v1/
+      - name: Package unsigned archive and exact-source manifest
+        run: python3 scripts/release/package_ios_qualification.py
+      - name: Preserve unsigned iOS qualification artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-unsigned-qualification-${{ github.sha }}
+          path: |
+            build/ios/strength-studio-unsigned.xcarchive.tar.gz
+            build/ios/qualification-manifest.json
+          if-no-files-found: error
+          retention-days: 14

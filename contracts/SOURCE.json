@@ -1,0 +1,8 @@
+{
+  "sourceRepository": "https://github.com/Strength-studio/strength-studio-backend",
+  "sourceBranch": "codex/master-integration-release-20261205",
+  "sourceCommitSha": "be37a8a550f5723828d3e7a53409e3b7465752ea",
+  "sourcePath": "packages/api-contract/openapi.json",
+  "exportedAt": "2026-12-06T00:00:00Z",
+  "ownership": "strength-studio-backend is authoritative; regenerate via `pnpm --filter @strength-studio/backend openapi` and sync into contracts/openapi.snapshot.json."
+}

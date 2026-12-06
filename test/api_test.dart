@@ -407,7 +407,9 @@ void main() {
         return jsonResponse(pair(email == 'a' ? 'A1' : 'B1'));
       }
       if (r.url.path.endsWith('/me')) {
-        final id = r.headers['Authorization'] == 'Bearer accessA1' ? 'userA' : 'userB';
+        final id = r.headers['Authorization'] == 'Bearer accessA1'
+            ? 'userA'
+            : 'userB';
         return jsonResponse({...actor, 'id': id});
       }
       if (r.url.path.endsWith('auth/refresh')) {
@@ -424,7 +426,9 @@ void main() {
           r.headers['Authorization'] == 'Bearer accessB1') {
         return jsonResponse({'code': 'UNAUTHENTICATED'}, 401);
       }
-      return jsonResponse({'items': ['ok-for-B']});
+      return jsonResponse({
+        'items': ['ok-for-B'],
+      });
     });
     await api.login('a', 'p');
     final staleRead = api.get('notifications');
@@ -442,35 +446,46 @@ void main() {
     expect(store.value, 'refreshB2');
     expect(api.actor?['id'], 'userB');
   });
-  test('F-19: requests disable followRedirects and reject 3xx responses safely', () async {
-    final store = MemoryCredentials();
-    final api = apiFor(store, (r) {
-      expect(r.followRedirects, false);
-      expect(r.maxRedirects, 0);
-      if (r.url.path.endsWith('auth/login')) {
-        return http.Response('', 302, headers: {'location': 'https://evil.example/steal'});
-      }
-      return jsonResponse({});
-    });
-    await expectLater(
-      api.login('e', 'p'),
-      throwsA(predicate((e) => e.toString() == 'SERVER_UNAVAILABLE')),
-    );
-    expect(store.value, null);
+  test(
+    'F-19: requests disable followRedirects and reject 3xx responses safely',
+    () async {
+      final store = MemoryCredentials();
+      final api = apiFor(store, (r) {
+        expect(r.followRedirects, false);
+        expect(r.maxRedirects, 0);
+        if (r.url.path.endsWith('auth/login')) {
+          return http.Response(
+            '',
+            302,
+            headers: {'location': 'https://evil.example/steal'},
+          );
+        }
+        return jsonResponse({});
+      });
+      await expectLater(
+        api.login('e', 'p'),
+        throwsA(predicate((e) => e.toString() == 'SERVER_UNAVAILABLE')),
+      );
+      expect(store.value, null);
 
-    final store2 = MemoryCredentials();
-    final api2 = apiFor(store2, (r) {
-      expect(r.followRedirects, false);
-      if (r.url.path.endsWith('auth/login')) return jsonResponse(pair());
-      if (r.url.path.endsWith('/me')) return jsonResponse(actor);
-      return http.Response('', 307, headers: {'location': 'https://evil.example/steal'});
-    });
-    await api2.login('e', 'p');
-    await expectLater(
-      api2.get('notifications'),
-      throwsA(predicate((e) => e.toString() == 'SERVER_UNAVAILABLE')),
-    );
-  });
+      final store2 = MemoryCredentials();
+      final api2 = apiFor(store2, (r) {
+        expect(r.followRedirects, false);
+        if (r.url.path.endsWith('auth/login')) return jsonResponse(pair());
+        if (r.url.path.endsWith('/me')) return jsonResponse(actor);
+        return http.Response(
+          '',
+          307,
+          headers: {'location': 'https://evil.example/steal'},
+        );
+      });
+      await api2.login('e', 'p');
+      await expectLater(
+        api2.get('notifications'),
+        throwsA(predicate((e) => e.toString() == 'SERVER_UNAVAILABLE')),
+      );
+    },
+  );
   test('F-19: concurrent logout during login revokes the late minted token pair without leaking a server session', () async {
     final store = MemoryCredentials();
     final loginStarted = Completer<void>();
@@ -499,7 +514,11 @@ void main() {
     expect(store.value, null);
     expect(api.signedIn, false);
     expect(revoked.any((b) => b.contains('refreshlate')), true);
-    expect(api.loginInFlight, false, reason: 'Cancelled login no longer owns the session');
+    expect(
+      api.loginInFlight,
+      false,
+      reason: 'Cancelled login no longer owns the session',
+    );
   });
   test('E3-M01: rejected actor hydration releases login ownership and permits future restore', () async {
     for (final role in ['ADMIN', 'UNAVAILABLE']) {
@@ -508,8 +527,10 @@ void main() {
       final api = apiFor(store, (r) {
         if (r.url.path.endsWith('auth/login')) return jsonResponse(pair());
         if (r.url.path.endsWith('auth/logout')) return http.Response('', 204);
-        if (r.url.path.endsWith('/health')) return jsonResponse({'status': 'ok'});
-        if (r.url.path.endsWith('auth/refresh')) return jsonResponse(pair('restored'));
+        if (r.url.path.endsWith('/health'))
+          return jsonResponse({'status': 'ok'});
+        if (r.url.path.endsWith('auth/refresh'))
+          return jsonResponse(pair('restored'));
         reads++;
         if (reads > 1) return jsonResponse(actor);
         return role == 'ADMIN'
@@ -540,7 +561,8 @@ void main() {
       credentials: slowStore,
       client: MockClient((r) async {
         if (r.url.path.endsWith('auth/login')) return jsonResponse(pair('B'));
-        if (r.url.path.endsWith('/me')) return jsonResponse({...actor, 'id': 'userB'});
+        if (r.url.path.endsWith('/me'))
+          return jsonResponse({...actor, 'id': 'userB'});
         if (r.url.path.endsWith('auth/logout')) return http.Response('', 204);
         return jsonResponse({});
       }),
@@ -772,7 +794,9 @@ void main() {
       'INVALID_EMAIL',
     );
     expect(
-      await runCase(() async => http.Response('{"code":"UNAUTHENTICATED"}', 401)),
+      await runCase(
+        () async => http.Response('{"code":"UNAUTHENTICATED"}', 401),
+      ),
       'SESSION_EXPIRED',
     );
     expect(

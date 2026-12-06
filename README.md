@@ -1,68 +1,55 @@
-# Strength Studio mobile
+# Strength Studio Mobile (`strength-studio-app-`)
 
-Flutter 3.50.1 / Dart 3.14.0 Client and Coach application. Backend contracts and
-permissions remain authoritative. Access tokens stay in memory; refresh credentials
-use `flutter_secure_storage`, scoped to the configured API. Rotation is single-flight
-and consumption is persisted before sending; ambiguous refresh requires sign-in.
-Late responses are fenced after logout/account change. Ambiguous commands retain
-their original body and key for explicit retry. No money/eligibility/entitlement
-calculation is duplicated in the app.
+Dedicated Flutter mobile repository for **Strength Studio** (Client and Coach experiences on iOS, Android, and Web preview).
 
-```sh
+This repository was extracted with preserved Git history (`git subtree split --prefix=apps/mobile`) from [`Strength-studio/strength-studio-backend`](https://github.com/Strength-studio/strength-studio-backend) at qualified commit `be37a8a550f5723828d3e7a53409e3b7465752ea` (`codex/master-integration-release-20261205`).
+
+---
+
+## Repository Ownership
+
+- **Owned here (`strength-studio-app-`):** Flutter application (`lib/`, `test/`, `assets/`), Android & iOS native configurations (`android/`, `ios/`), mobile CI & release-qualification scripts (`scripts/ci/`, `scripts/release/`), mobile QA & store readiness checklists (`docs/qa/`), and versioned API contract verification (`contracts/openapi.snapshot.json`).
+- **Owned by [`strength-studio-backend`](https://github.com/Strength-studio/strength-studio-backend):** NestJS API, Prisma/PostgreSQL schema & migrations, Admin/Staff web dashboard, authoritative OpenAPI generation (`packages/api-contract/openapi.json`), authentication/RBAC enforcement, financial ledgers, notifications/SMTP, and Hostinger KVM1 infrastructure.
+
+---
+
+## Quick Start (Development & Testing)
+
+Prerequisites: Flutter `3.50.1` (Dart SDK matching `pubspec.lock`), Python `3.12+` (for CI/contract/qualification scripts), Java 17 (for Android builds), Xcode 26.3+ on macOS (for iOS builds).
+
+```bash
+# 1. Install locked Dart/Flutter dependencies
 flutter pub get --enforce-lockfile
+
+# 2. Static analysis & formatting check
 flutter analyze
+dart format --output=none --set-exit-if-changed lib test
+
+# 3. Run Flutter unit & widget tests
 flutter test
-flutter run --dart-define=API_BASE_URL=https://your-studio-api.example/api/v1/
-flutter build web --release --dart-define=API_BASE_URL=https://your-studio-api.example/api/v1/
+
+# 4. Verify mobile API paths against versioned backend OpenAPI snapshot
+python3 scripts/ci/verify_api_contract.py
+
+# 5. Run Python CI & release-qualification unit tests
+python3 -m unittest discover -v -s scripts/ci -p 'test_*.py'
+python3 -m unittest discover -v -s scripts/release -p 'test_*.py'
+
+# 6. Run locally against an isolated local backend (emulator/simulator only)
+flutter run \
+  --dart-define=API_BASE_URL=http://127.0.0.1:3000/api/v1/ \
+  --dart-define=ALLOW_LOCAL_HTTP=true
 ```
 
-Configure the actual approved HTTPS API at build time; there is no default server.
-Debug builds allow loopback/emulator HTTP only. Android release networking is enabled,
-secure storage is excluded from backup, and release signing is deliberately unconfigured.
-The generated bundle identifiers are development identifiers, not owner-approved store
-identities. Keep signing keys and credentials outside the repository. No registration
-or real email delivery is enabled. Recovery requests use the existing enumeration-safe
-API and do not claim a message was delivered. Arabic/English and RTL are supported.
-The web build is a compiler verification target; serve the API under the approved
-origin/proxy or configure a reviewed web CORS policy before browser deployment.
+---
 
-Client scope: own Membership/ledger pagination and used/remaining sessions; own
-bookings and explicit exact-Membership requests; separate cancellation/rescheduling
-requests; own installment/payment/credit/refund history and unapplied refund requests;
-own inbox, read/unread and locale preference preserving the existing email choice.
-TIME Memberships show no numerical session allowance. Admin review is required for
-booking changes; waitlists and holds are absent.
+## Documentation Index
 
-Current independent evidence is in the [M4 implementation report](../../docs/milestone-4-implementation-report.md):
-analysis clean, 68 API/widget/layout tests passing and main/preview web release
-compiles passing. Final exact-head hosted Android debug, unsigned iOS simulator and
-backend/dashboard regression results are maintained in [Draft #11](https://github.com/Strength-studio/strength-studio-backend/pull/11).
-Physical Android/iOS, hardware storage and manual accessibility acceptance remain
-pending approved devices and a nonproduction API. No native release, signing,
-deployment or store submission is claimed.
-
-Primary package/setup documentation: [HTTP](https://pub.dev/packages/http),
-[secure storage](https://pub.dev/packages/flutter_secure_storage),
-[Flutter CI setup](https://github.com/subosito/flutter-action).
-
-Coach scope: assigned schedule windows and pagination, current Client assignments,
-minimal assigned/served roster, ATTENDED submission and immutable history, exact
-returned-reason acknowledgement/reaffirmation and own inbox. Coach navigation has no
-Client finance/Membership or Admin decision controls.
-
-M4 S12–S15 implement the official identity, shared adaptive navigation, supported
-Client/Coach journeys and cross-app reliability. Device-only UI language persists
-separately from inbox locale and refresh credentials; pushed routes translate live.
-Request drafts remain in memory behind final review and require explicit discard;
-ambiguous command retry retains the same body/key. Safe session-end and incomplete
-sign-out messages do not imply hardware acceptance.
-
-S16 device-independent QA and release preparation is ready. Start with the
-[58-case handoff](../../docs/milestone-4/qa/s16-qa-handoff.md),
-[device/infrastructure inventory and local/staging API networking procedure](../../docs/milestone-4/qa/s16-environment-and-networking.md),
-and [release/identity/signing/privacy preparation](../../docs/milestone-4/qa/s16-release-preparation.md).
-All manual device rows are pending; no SDK/emulator or system configuration was
-installed. Native launcher/splash resources remain provisional; official review
-candidates are prepared. See also the [design system](../../docs/milestone-4/design-system.md)
-and [synthetic visual preview](tool/README.md). Full M4 acceptance remains pending
-its explicit environment, platform, review and prior-milestone gates.
+- [Architecture & Boundaries](docs/architecture.md)
+- [API Integration & Contract Sync](docs/api-integration.md)
+- [Environment Configuration & Security](docs/environment-configuration.md)
+- [Mobile Security & Data Protection](docs/mobile-security.md)
+- [Android Build & Testing](docs/android-build-and-testing.md)
+- [iOS Build & Testing](docs/ios-build-and-testing.md)
+- [QA & Store Readiness Checklists](docs/qa/README.md)
+- [Repository Extraction Provenance](docs/repository-extraction-provenance.md)

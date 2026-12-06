@@ -423,8 +423,9 @@ void main() {
       for (final ar in [false, true]) {
         var historyReads = 0;
         final api = apiFor(MemoryCredentials(), (request) {
-          if (request.url.path.endsWith('auth/login'))
+          if (request.url.path.endsWith('auth/login')) {
             return jsonResponse(pair());
+          }
           if (request.url.path.endsWith('/me')) {
             return jsonResponse({
               'id': 'coach1',
@@ -678,8 +679,9 @@ void main() {
             );
           }
           if (r.url.path.endsWith('/me')) {
-            if (expireMe)
+            if (expireMe) {
               return http.Response('{"code":"UNAUTHENTICATED"}', 401);
+            }
             return http.Response(
               jsonEncode({
                 'id': 'c1',

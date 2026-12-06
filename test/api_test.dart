@@ -527,10 +527,12 @@ void main() {
       final api = apiFor(store, (r) {
         if (r.url.path.endsWith('auth/login')) return jsonResponse(pair());
         if (r.url.path.endsWith('auth/logout')) return http.Response('', 204);
-        if (r.url.path.endsWith('/health'))
+        if (r.url.path.endsWith('/health')) {
           return jsonResponse({'status': 'ok'});
-        if (r.url.path.endsWith('auth/refresh'))
+        }
+        if (r.url.path.endsWith('auth/refresh')) {
           return jsonResponse(pair('restored'));
+        }
         reads++;
         if (reads > 1) return jsonResponse(actor);
         return role == 'ADMIN'
@@ -561,8 +563,9 @@ void main() {
       credentials: slowStore,
       client: MockClient((r) async {
         if (r.url.path.endsWith('auth/login')) return jsonResponse(pair('B'));
-        if (r.url.path.endsWith('/me'))
+        if (r.url.path.endsWith('/me')) {
           return jsonResponse({...actor, 'id': 'userB'});
+        }
         if (r.url.path.endsWith('auth/logout')) return http.Response('', 204);
         return jsonResponse({});
       }),

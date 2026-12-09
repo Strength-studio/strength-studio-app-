@@ -1,0 +1,53 @@
+name: Owner Trial Demo APK
+
+on:
+  push:
+    branches:
+      - codex/owner-demo-trial-apk
+
+permissions:
+  contents: read
+
+jobs:
+  build-trial-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+            pubspec.lock
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze lib/demo_backend.dart lib/demo_main.dart test/demo_trial_test.dart
+      - run: flutter test test/demo_trial_test.dart
+      - name: Build installable Owner Trial Demo APK (offline demo entrypoint)
+        run: |
+          python3 scripts/ci/android_build.py -- \
+            flutter build apk --debug -t lib/demo_main.dart \
+            --dart-define=API_BASE_URL=https://trial-demo.strength-studio.invalid/api/v1/
+          mkdir -p build/owner-trial
+          cp build/app/outputs/flutter-apk/app-debug.apk build/owner-trial/strength-studio-owner-trial-demo.apk
+          sha256sum build/owner-trial/strength-studio-owner-trial-demo.apk > build/owner-trial/strength-studio-owner-trial-demo.apk.sha256
+      - name: Upload installable Owner Trial Demo APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: strength-studio-owner-trial-demo-apk
+          path: |
+            build/owner-trial/strength-studio-owner-trial-demo.apk
+            build/owner-trial/strength-studio-owner-trial-demo.apk.sha256
+          if-no-files-found: error
+          retention-days: 30

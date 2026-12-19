@@ -256,7 +256,9 @@ class _CoachHomeState extends State<CoachHome> {
                     final picked = await showDatePicker(
                       context: context,
                       initialDate: start.toLocal(),
-                      firstDate: DateTime.now().subtract(const Duration(days: 90)),
+                      firstDate: DateTime.now().subtract(
+                        const Duration(days: 90),
+                      ),
                       lastDate: DateTime.now().add(const Duration(days: 90)),
                     );
                     if (picked != null && mounted) {

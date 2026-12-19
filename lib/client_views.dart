@@ -1042,10 +1042,7 @@ class _ClientProfileState extends State<ClientProfile> {
               ),
             if (profileSaved)
               StudioNotice(
-                message: c.t(
-                  'Profile updated.',
-                  'تم تحديث الملف الشخصي.',
-                ),
+                message: c.t('Profile updated.', 'تم تحديث الملف الشخصي.'),
                 tone: StudioTone.success,
               ),
             ClientSnapshot(

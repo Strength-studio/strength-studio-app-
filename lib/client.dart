@@ -369,7 +369,10 @@ class _ClientHomeState extends State<ClientHome> {
                   .cast<Map<String, dynamic>>();
               if (items.isEmpty) {
                 return Text(
-                  c.t('No active coaches available.', 'لا يوجد مدربون متاحون حالياً.'),
+                  c.t(
+                    'No active coaches available.',
+                    'لا يوجد مدربون متاحون حالياً.',
+                  ),
                 );
               }
               return SingleChildScrollView(

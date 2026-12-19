@@ -32,8 +32,8 @@ class _ClientHomeState extends State<ClientHome> {
   int bookingView = 0;
   bool unreadOnly = false, opening = false, loadingOptions = false;
   bool recorded = false;
-  late final DateTime availabilityFrom = DateTime.now().toUtc();
-  late final DateTime availabilityUntil = availabilityFrom.add(
+  late DateTime availabilityFrom = DateTime.now().toUtc();
+  late DateTime availabilityUntil = availabilityFrom.add(
     const Duration(days: 30),
   );
   bool get blocked => busy || opening || api.pending != null;
@@ -160,6 +160,37 @@ class _ClientHomeState extends State<ClientHome> {
         'scheduledSessionId': session['id'],
         'membershipId': selected,
       });
+      if (mounted && error == null && api.pending == null) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(c.t('Booking request confirmed', 'تم تأكيد طلب الحجز')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${session['sessionTypeName'] ?? ''}'),
+                if ((session['coachName'] ?? '').toString().isNotEmpty)
+                  Text('${c.t('Coach', 'المدرب')}: ${session['coachName']}'),
+                Text(studioTime(session['startsAt'])),
+                const SizedBox(height: StudioTokens.sm),
+                Text(
+                  c.t(
+                    'Your booking request has been recorded.',
+                    'تم تسجيل طلب الحجز بنجاح.',
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(c.t('Done', 'تم')),
+              ),
+            ],
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) setState(() => error = e);
     } finally {
@@ -241,7 +272,19 @@ class _ClientHomeState extends State<ClientHome> {
       selectedIndex: tab,
       onSelected: (v) => setState(() => tab = v),
       onLanguage: widget.onLanguage,
-      onLogout: () => api.logout(),
+      onLogout: () async {
+        if (await studioConfirm(
+          context,
+          copy: c,
+          title: c.t('Sign out?', 'تسجيل الخروج؟'),
+          message: c.t(
+            'You will need to sign in again to access your studio account.',
+            'ستحتاج إلى تسجيل الدخول مرة أخرى للوصول إلى حسابك.',
+          ),
+        )) {
+          await api.logout();
+        }
+      },
       body: ListView(
         key: PageStorageKey('client-$tab-$bookingView-$finance-$unreadOnly'),
         padding: StudioTokens.pagePadding,
@@ -278,21 +321,80 @@ class _ClientHomeState extends State<ClientHome> {
             ),
           if (busy)
             StudioLoading(label: c.t('Saving request…', 'جارٍ حفظ الطلب…')),
-          StudioButton(
-            label: c.t(
-              'Attendance history and disputes',
-              'سجل الحضور والاعتراضات',
-            ),
-            onPressed: blocked
-                ? null
-                : () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => AttendancePolicyScreen(api: api, copy: c),
+          if (tab == 0 || tab == 1)
+            StudioButton(
+              label: c.t(
+                'Attendance history and disputes',
+                'سجل الحضور والاعتراضات',
+              ),
+              secondary: true,
+              onPressed: blocked
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            AttendancePolicyScreen(api: api, copy: c),
+                      ),
                     ),
-                  ),
-          ),
+            ),
           ...clientContent(),
+        ],
+      ),
+    );
+  }
+
+  Future<void> showCoaches() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(c.t('Studio coaches', 'مدربو الاستوديو')),
+        content: SizedBox(
+          width: 360,
+          child: FutureBuilder<dynamic>(
+            future: api.get('client-workflows/coaches'),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return StudioLoading(
+                  label: c.t('Loading coaches…', 'جارٍ تحميل المدربين…'),
+                );
+              }
+              if (snapshot.hasError) {
+                return StudioNotice(
+                  message: c.error(snapshot.error!),
+                  tone: StudioTone.error,
+                );
+              }
+              final items = ((snapshot.data as Map?)?['items'] as List? ?? [])
+                  .cast<Map<String, dynamic>>();
+              if (items.isEmpty) {
+                return Text(
+                  c.t('No active coaches available.', 'لا يوجد مدربون متاحون حالياً.'),
+                );
+              }
+              return SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final coach in items)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${coach['displayName'] ?? ''}'),
+                        subtitle: Text(
+                          '${c.t('Upcoming sessions', 'الجلسات القادمة')}: ${coach['upcomingSessions'] ?? 0}',
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(c.t('Close', 'إغلاق')),
+          ),
         ],
       ),
     );
@@ -402,15 +504,74 @@ class _ClientHomeState extends State<ClientHome> {
         const SizedBox(height: StudioTokens.lg),
         if (bookingView == 0) ...[
           StudioSection(
-            c.t(
-              'Available sessions · next 30 days',
-              'الجلسات المتاحة · الثلاثون يوماً المقبلة',
-            ),
+            c.t('Available sessions', 'الجلسات المتاحة'),
             subtitle: c.t(
               'Pending requests reserve no seat or session units.',
               'الطلبات المعلقة لا تحجز مقعداً أو وحدات جلسات.',
             ),
           ),
+          Wrap(
+            spacing: StudioTokens.sm,
+            runSpacing: StudioTokens.sm,
+            children: [
+              ActionChip(
+                label: Text(c.t('Today', 'اليوم')),
+                onPressed: () => setState(() {
+                  final now = DateTime.now().toUtc();
+                  availabilityFrom = now;
+                  availabilityUntil = now.add(const Duration(days: 1));
+                  revision++;
+                }),
+              ),
+              ActionChip(
+                label: Text(c.t('Next 7 days', 'الأيام السبعة القادمة')),
+                onPressed: () => setState(() {
+                  final now = DateTime.now().toUtc();
+                  availabilityFrom = now;
+                  availabilityUntil = now.add(const Duration(days: 7));
+                  revision++;
+                }),
+              ),
+              ActionChip(
+                label: Text(c.t('Next 30 days', 'الثلاثون يوماً القادمة')),
+                onPressed: () => setState(() {
+                  final now = DateTime.now().toUtc();
+                  availabilityFrom = now;
+                  availabilityUntil = now.add(const Duration(days: 30));
+                  revision++;
+                }),
+              ),
+              ActionChip(
+                label: Text(c.t('Pick date', 'اختر تاريخاً')),
+                onPressed: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: DateTime.now(),
+                    firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                    lastDate: DateTime.now().add(const Duration(days: 90)),
+                  );
+                  if (picked != null && mounted) {
+                    setState(() {
+                      availabilityFrom = DateTime.utc(
+                        picked.year,
+                        picked.month,
+                        picked.day,
+                      );
+                      availabilityUntil = availabilityFrom.add(
+                        const Duration(days: 1),
+                      );
+                      revision++;
+                    });
+                  }
+                },
+              ),
+              ActionChip(
+                label: Text(c.t('Studio coaches', 'مدربو الاستوديو')),
+                onPressed: blocked ? null : showCoaches,
+              ),
+            ],
+          ),
+          const SizedBox(height: StudioTokens.sm),
           Records(
             key: ValueKey('available-$revision'),
             api: api,

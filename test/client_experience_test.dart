@@ -561,6 +561,7 @@ void main() {
       expect(f.writes.single['body'], {'email': actor['email']});
       expect(find.textContaining('تم تسجيل طلب الاسترداد.'), findsOneWidget);
       await tap(tester, find.text('تسجيل الخروج'));
+      await tap(tester, find.text('تأكيد'));
       expect(find.text('Sara Example'), findsNothing);
       expect(find.text('تسجيل الدخول'), findsOneWidget);
     },

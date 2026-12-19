@@ -167,7 +167,19 @@ class _CoachHomeState extends State<CoachHome> {
       selectedIndex: tab,
       onSelected: (v) => setState(() => tab = v),
       onLanguage: widget.onLanguage,
-      onLogout: () => api.logout(),
+      onLogout: () async {
+        if (await studioConfirm(
+          context,
+          copy: c,
+          title: c.t('Sign out?', 'تسجيل الخروج؟'),
+          message: c.t(
+            'You will need to sign in again to access your studio account.',
+            'ستحتاج إلى تسجيل الدخول مرة أخرى للوصول إلى حسابك.',
+          ),
+        )) {
+          await api.logout();
+        }
+      },
       body: ListView(
         key: PageStorageKey('coach-$tab-$window-$start'),
         padding: StudioTokens.pagePadding,
@@ -238,6 +250,23 @@ class _CoachHomeState extends State<CoachHome> {
                   onPressed: () =>
                       setState(() => start = start.add(Duration(days: days))),
                   child: Text(c.t('Later', 'التالي')),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: start.toLocal(),
+                      firstDate: DateTime.now().subtract(const Duration(days: 90)),
+                      lastDate: DateTime.now().add(const Duration(days: 90)),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        window = 'TODAY';
+                        start = _studioDayUtc(picked);
+                      });
+                    }
+                  },
+                  child: Text(c.t('Pick date', 'اختر تاريخاً')),
                 ),
               ],
             ),
@@ -1117,6 +1146,77 @@ class _CoachRosterState extends State<CoachRoster> {
                   onPressed: loading || saving ? null : () => load(more: true),
                   child: Text(c.t('More participants', 'المزيد من المشاركين')),
                 ),
+              if (session['cancelledAt'] == null &&
+                  session['served'] == null &&
+                  session['revision'] is int) ...[
+                const SizedBox(height: StudioTokens.lg),
+                StudioButton(
+                  label: c.t('Cancel assigned session', 'إلغاء الجلسة المسندة'),
+                  secondary: true,
+                  onPressed: saving || api.pending != null
+                      ? null
+                      : () async {
+                          final reasonController = TextEditingController();
+                          final reason = await showDialog<String>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: Text(
+                                c.t(
+                                  'Cancel assigned session?',
+                                  'إلغاء الجلسة المسندة؟',
+                                ),
+                              ),
+                              content: TextField(
+                                controller: reasonController,
+                                decoration: InputDecoration(
+                                  labelText: c.t(
+                                    'Cancellation reason',
+                                    'سبب الإلغاء',
+                                  ),
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext),
+                                  child: Text(c.t('Back', 'رجوع')),
+                                ),
+                                FilledButton(
+                                  onPressed: () {
+                                    final text = reasonController.text.trim();
+                                    if (text.isNotEmpty) {
+                                      Navigator.pop(dialogContext, text);
+                                    }
+                                  },
+                                  child: Text(
+                                    c.t('Confirm cancel', 'تأكيد الإلغاء'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                          reasonController.dispose();
+                          if (reason == null || !mounted) return;
+                          setState(() {
+                            saving = true;
+                            error = null;
+                          });
+                          try {
+                            await api.command(
+                              'scheduling/my-sessions/${widget.sessionId}/cancel',
+                              {
+                                'expectedRevision': session['revision'],
+                                'reason': reason,
+                              },
+                            );
+                            if (mounted) await load();
+                          } catch (e) {
+                            if (mounted) setState(() => error = e);
+                          } finally {
+                            if (mounted) setState(() => saving = false);
+                          }
+                        },
+                ),
+              ],
             ],
           ],
         ),

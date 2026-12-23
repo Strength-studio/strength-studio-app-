@@ -464,6 +464,8 @@ class StudioApi extends ChangeNotifier {
   }
 
   Future<dynamic> get(String path) => _request(path);
+  Future<dynamic> patch(String path, Map<String, dynamic> body) =>
+      _request(path, method: 'PATCH', body: jsonEncode(body));
   Future<dynamic> command(String path, Map<String, dynamic> body) async {
     if (pending != null) throw const ApiFailure('PENDING_COMMAND');
     pending = PendingCommand(path, body);

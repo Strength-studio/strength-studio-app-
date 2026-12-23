@@ -3,6 +3,7 @@ import 'account_lifecycle.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'attendance_policy.dart';
 import 'strings.dart';
 import 'records.dart';
 import 'design_system.dart';
@@ -965,6 +966,59 @@ class _ClientProfileState extends State<ClientProfile> {
     }
   }
 
+  var profileSaved = false;
+
+  Future<void> editProfile(Copy c, String currentName) async {
+    final controller = TextEditingController(text: currentName);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(c.t('Edit profile', 'تعديل الملف الشخصي')),
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            labelText: c.t('Display name', 'الاسم المعروض'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(c.t('Cancel', 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () {
+              final trimmed = controller.text.trim();
+              if (trimmed.isNotEmpty) Navigator.pop(dialogContext, trimmed);
+            },
+            child: Text(c.t('Save', 'حفظ')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updated == null || updated == currentName || !mounted) return;
+    setState(() {
+      busy = true;
+      error = null;
+      profileSaved = false;
+    });
+    try {
+      await widget.api.patch('client-workflows/profile', {
+        'displayName': updated,
+      });
+      if (mounted) {
+        setState(() {
+          profileSaved = true;
+          revision++;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = Copy.of(context);
@@ -986,6 +1040,11 @@ class _ClientProfileState extends State<ClientProfile> {
                 ),
                 tone: StudioTone.success,
               ),
+            if (profileSaved)
+              StudioNotice(
+                message: c.t('Profile updated.', 'تم تحديث الملف الشخصي.'),
+                tone: StudioTone.success,
+              ),
             ClientSnapshot(
               key: ValueKey('profile-$revision'),
               api: widget.api,
@@ -1004,13 +1063,30 @@ class _ClientProfileState extends State<ClientProfile> {
                       textDirection: TextDirection.ltr,
                     ),
                   ),
-                  Text(
-                    c.t(
-                      'Contact the studio to update your profile.',
-                      'تواصل مع الاستوديو لتحديث بياناتك.',
-                    ),
+                  const SizedBox(height: StudioTokens.sm),
+                  StudioButton(
+                    label: c.t('Edit profile', 'تعديل الملف الشخصي'),
+                    secondary: true,
+                    onPressed: busy
+                        ? null
+                        : () => editProfile(c, '${r['displayName'] ?? ''}'),
                   ),
                 ],
+              ),
+            ),
+            StudioSection(c.t('Preferences', 'التفضيلات')),
+            StudioButton(
+              label: c.t(
+                'Notification preferences & attendance',
+                'تفضيلات الإشعارات والحضور',
+              ),
+              secondary: true,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      AttendancePolicyScreen(api: widget.api, copy: c),
+                ),
               ),
             ),
             StudioSection(c.t('Language', 'اللغة')),
@@ -1075,7 +1151,21 @@ class _ClientProfileState extends State<ClientProfile> {
             const SizedBox(height: StudioTokens.xl),
             StudioButton(
               label: c.t('Sign out', 'تسجيل الخروج'),
-              onPressed: busy ? null : () => widget.api.logout(),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      if (await studioConfirm(
+                        context,
+                        copy: c,
+                        title: c.t('Sign out?', 'تسجيل الخروج؟'),
+                        message: c.t(
+                          'You will need to sign in again to access your studio account.',
+                          'ستحتاج إلى تسجيل الدخول مرة أخرى للوصول إلى حسابك.',
+                        ),
+                      )) {
+                        await widget.api.logout();
+                      }
+                    },
             ),
           ],
         ),

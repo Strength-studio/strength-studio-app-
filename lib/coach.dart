@@ -7,6 +7,7 @@ import 'api.dart';
 import 'strings.dart';
 import 'records.dart';
 import 'design_system.dart';
+import 'home_calendar.dart';
 import 'navigation.dart';
 
 DateTime _studioDayUtc(DateTime value) {
@@ -316,6 +317,29 @@ class _CoachHomeState extends State<CoachHome> {
                 ),
               ),
             ),
+            const SizedBox(height: StudioTokens.lg),
+            StudioHomeCalendar(
+              key: ValueKey('coach-cal-$revision'),
+              api: api,
+              copy: c,
+              isCoach: true,
+              onOpenSession: (r) {
+                final id = r['id']?.toString();
+                if (id != null && id.isNotEmpty) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => CoachRoster(
+                        api: api,
+                        copy: c,
+                        sessionId: id,
+                        onLanguage: widget.onLanguage,
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
             Text(
               c.t(
                 'History shows sessions still assigned to you. Attendance history is available inside each authorized roster.',
@@ -365,6 +389,29 @@ class _CoachHomeState extends State<CoachHome> {
                   'استخدام هذه اللغة للإشعارات',
                 ),
               ),
+            ),
+            const SizedBox(height: StudioTokens.lg),
+            StudioHomeCalendar(
+              key: ValueKey('coach-cal-$revision'),
+              api: api,
+              copy: c,
+              isCoach: true,
+              onOpenSession: (r) {
+                final id = r['id']?.toString();
+                if (id != null && id.isNotEmpty) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => CoachRoster(
+                        api: api,
+                        copy: c,
+                        sessionId: id,
+                        onLanguage: widget.onLanguage,
+                      ),
+                    ),
+                  );
+                }
+              },
             ),
             Text(
               c.t(

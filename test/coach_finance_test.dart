@@ -88,7 +88,7 @@ void main() {
           StudioApp(api: api, initialLocale: Locale(ar ? 'ar' : 'en')),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.receipt_long_outlined));
+        await tester.tap(find.byIcon(Icons.receipt_long_rounded));
         await tester.pumpAndSettle();
         expect(find.text('Manual distribution details'), findsOneWidget);
         expect(find.textContaining('40.01'), findsOneWidget);

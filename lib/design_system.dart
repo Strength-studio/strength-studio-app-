@@ -4,22 +4,24 @@ import 'strings.dart';
 
 /// Source RGB values from the supplied visual identity, plus accessible UI states.
 abstract final class StudioTokens {
+  static const charcoal = Color(0xff231f20);
   static const primary = Color(0xffa42875);
   static const plum = Color(0xff7f2668);
   static const accent = Color(0xffd1208c);
-  static const ink = Color(0xff000000);
+  static const ink = Color(0xff231f20);
   static const secondaryInk = Color(0xff474848);
   static const muted = Color(0xffa0a09f);
-  static const canvas = Color(0xfff8f6f8);
+  static const canvas = Color(0xfff6f6f7);
   static const surface = Color(0xffffffff);
   static const line = Color(0xffe5dfe4);
   static const tint = Color(0xfff6eaf2);
-  static const success = Color(0xff216c4b);
-  static const warning = Color(0xff7b5100);
+  static const success = Color(0xff15803d);
+  static const warning = Color(0xff92400e);
   static const error = Color(0xffb3261e);
+  static const completedInk = Color(0xff231f20);
   static const xs = 4.0, sm = 8.0, md = 12.0, lg = 16.0;
   static const xl = 24.0, xxl = 32.0, xxxl = 48.0;
-  static const fieldRadius = 8.0, cardRadius = 16.0, overlayRadius = 24.0;
+  static const fieldRadius = 12.0, cardRadius = 16.0, overlayRadius = 20.0;
   static const restingElevation = 0.0, overlayElevation = 2.0;
   static const smallIcon = 20.0, icon = 24.0, touch = 48.0;
   static const formWidth = 480.0, readingWidth = 720.0, railBreakpoint = 840.0;
@@ -127,9 +129,40 @@ ThemeData studioTheme() {
         side: BorderSide(color: StudioTokens.line),
       ),
     ),
-    filledButtonTheme: FilledButtonThemeData(style: button),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: button),
-    textButtonTheme: TextButtonThemeData(style: button),
+    filledButtonTheme: FilledButtonThemeData(
+      style: button.copyWith(
+        foregroundColor: const WidgetStatePropertyAll(StudioTokens.surface),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: button.copyWith(
+        foregroundColor: const WidgetStatePropertyAll(StudioTokens.charcoal),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: button.copyWith(
+        foregroundColor: const WidgetStatePropertyAll(StudioTokens.charcoal),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      showCheckmark: false,
+      backgroundColor: StudioTokens.surface,
+      selectedColor: StudioTokens.charcoal,
+      side: const BorderSide(color: StudioTokens.line),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(
+          Radius.circular(StudioTokens.fieldRadius),
+        ),
+      ),
+      labelStyle: const TextStyle(
+        color: StudioTokens.charcoal,
+        fontWeight: FontWeight.w600,
+      ),
+      secondaryLabelStyle: const TextStyle(
+        color: StudioTokens.surface,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
     iconButtonTheme: const IconButtonThemeData(
       style: ButtonStyle(
         minimumSize: WidgetStatePropertyAll(
@@ -181,16 +214,51 @@ ThemeData studioTheme() {
         ),
       ),
     ),
-    navigationBarTheme: const NavigationBarThemeData(
+    navigationBarTheme: NavigationBarThemeData(
       backgroundColor: StudioTokens.surface,
-      indicatorColor: StudioTokens.tint,
+      indicatorColor: Colors.transparent,
       elevation: StudioTokens.restingElevation,
-      labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: StudioTokens.icon,
+          color: states.contains(WidgetState.selected)
+              ? StudioTokens.primary
+              : StudioTokens.secondaryInk,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontSize: 12,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w700
+              : FontWeight.w500,
+          color: states.contains(WidgetState.selected)
+              ? StudioTokens.primary
+              : StudioTokens.secondaryInk,
+        ),
+      ),
     ),
     navigationRailTheme: const NavigationRailThemeData(
       backgroundColor: StudioTokens.surface,
-      indicatorColor: StudioTokens.tint,
-      useIndicator: true,
+      indicatorColor: Colors.transparent,
+      useIndicator: false,
+      selectedIconTheme: IconThemeData(
+        size: StudioTokens.icon,
+        color: StudioTokens.primary,
+      ),
+      unselectedIconTheme: IconThemeData(
+        size: StudioTokens.icon,
+        color: StudioTokens.secondaryInk,
+      ),
+      selectedLabelTextStyle: TextStyle(
+        color: StudioTokens.primary,
+        fontWeight: FontWeight.w700,
+      ),
+      unselectedLabelTextStyle: TextStyle(
+        color: StudioTokens.secondaryInk,
+        fontWeight: FontWeight.w500,
+      ),
     ),
     dividerTheme: const DividerThemeData(
       color: StudioTokens.line,
@@ -487,6 +555,7 @@ class StudioStatus extends StatelessWidget {
   final Copy copy;
   @override
   Widget build(BuildContext context) {
+    final isCompleted = value == 'COMPLETED' || value == 'ATTENDED';
     final tone = switch (value) {
       'ACTIVE' ||
       'VERIFIED' ||
@@ -495,18 +564,21 @@ class StudioStatus extends StatelessWidget {
       'SETTLED' => StudioTone.success,
       'RETURNED' ||
       'PENDING_REVIEW' ||
+      'PENDING_ACTIVATION' ||
       'PENDING' ||
       'OVERDUE' ||
       'UNCERTAIN' => StudioTone.warning,
-      'REJECTED' || 'TERMINATED' => StudioTone.error,
+      'REJECTED' || 'TERMINATED' || 'CANCELLED' => StudioTone.error,
       _ => StudioTone.information,
     };
-    final color = switch (tone) {
-      StudioTone.success => StudioTokens.success,
-      StudioTone.warning => StudioTokens.warning,
-      StudioTone.error => StudioTokens.error,
-      _ => StudioTokens.plum,
-    };
+    final color = isCompleted
+        ? StudioTokens.completedInk
+        : switch (tone) {
+            StudioTone.success => StudioTokens.success,
+            StudioTone.warning => StudioTokens.warning,
+            StudioTone.error => StudioTokens.error,
+            _ => StudioTokens.plum,
+          };
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Container(

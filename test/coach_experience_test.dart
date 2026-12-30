@@ -141,7 +141,9 @@ void main() {
       await f.home(tester);
       await tap(tester, find.widgetWithText(ChoiceChip, 'Today'));
       final today = f.paths.lastWhere(
-        (p) => p.path.endsWith('scheduling/my-sessions'),
+        (p) =>
+            p.path.endsWith('scheduling/my-sessions') &&
+            p.queryParameters['limit'] == '25',
       );
       final from = DateTime.parse(today.queryParameters['from']!),
           until = DateTime.parse(today.queryParameters['until']!);
@@ -150,7 +152,9 @@ void main() {
       expect(today.queryParameters.containsKey('coachId'), isFalse);
       await tap(tester, find.widgetWithText(ChoiceChip, 'History'));
       final history = f.paths.lastWhere(
-        (p) => p.path.endsWith('scheduling/my-sessions'),
+        (p) =>
+            p.path.endsWith('scheduling/my-sessions') &&
+            p.queryParameters['limit'] == '25',
       );
       expect(
         DateTime.parse(history.queryParameters['until']!)

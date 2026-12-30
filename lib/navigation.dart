@@ -16,28 +16,31 @@ List<StudioDestination> studioDestinations(
   Copy c,
 ) => switch (role) {
   StudioRole.client => [
-    StudioDestination(c.t('Home', 'الرئيسية'), Icons.home_outlined),
+    StudioDestination(c.t('Home', 'الرئيسية'), Icons.home_rounded),
     StudioDestination(
       c.t('Memberships', 'العضويات'),
-      Icons.card_membership_outlined,
+      Icons.card_membership_rounded,
     ),
-    StudioDestination(c.t('Bookings', 'الحجوزات'), Icons.event_outlined),
-    StudioDestination(c.t('Inbox', 'الإشعارات'), Icons.notifications_outlined),
+    StudioDestination(
+      c.t('Bookings', 'الحجوزات'),
+      Icons.calendar_today_rounded,
+    ),
+    StudioDestination(c.t('Inbox', 'الإشعارات'), Icons.notifications_rounded),
     StudioDestination(
       c.t('Finances', 'الحساب المالي'),
-      Icons.receipt_long_outlined,
+      Icons.receipt_long_rounded,
     ),
   ],
   StudioRole.coach => [
     StudioDestination(
       c.t('My schedule', 'جدولي'),
-      Icons.calendar_month_outlined,
+      Icons.calendar_month_rounded,
     ),
-    StudioDestination(c.t('My Clients', 'عملائي'), Icons.people_outline),
-    StudioDestination(c.t('Inbox', 'الإشعارات'), Icons.notifications_outlined),
+    StudioDestination(c.t('My Clients', 'عملائي'), Icons.people_rounded),
+    StudioDestination(c.t('Inbox', 'الإشعارات'), Icons.notifications_rounded),
     StudioDestination(
       c.t('Financial profile', 'الملف المالي'),
-      Icons.receipt_long_outlined,
+      Icons.receipt_long_rounded,
     ),
   ],
 };
@@ -160,13 +163,14 @@ class StudioShell extends StatelessWidget {
                     labelBehavior:
                         MediaQuery.textScalerOf(context).scale(14) > 21
                         ? NavigationDestinationLabelBehavior.alwaysHide
-                        : NavigationDestinationLabelBehavior.onlyShowSelected,
+                        : NavigationDestinationLabelBehavior.alwaysShow,
                     selectedIndex: selectedIndex,
                     onDestinationSelected: onSelected,
                     destinations: [
                       for (final d in destinations)
                         NavigationDestination(
                           icon: Icon(d.icon),
+                          selectedIcon: Icon(d.icon),
                           label: d.label,
                         ),
                     ],

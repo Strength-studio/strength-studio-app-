@@ -6,6 +6,7 @@ import 'api.dart';
 import 'strings.dart';
 import 'records.dart';
 import 'design_system.dart';
+import 'home_calendar.dart';
 import 'navigation.dart';
 import 'client_views.dart';
 
@@ -321,7 +322,7 @@ class _ClientHomeState extends State<ClientHome> {
             ),
           if (busy)
             StudioLoading(label: c.t('Saving request…', 'جارٍ حفظ الطلب…')),
-          if (tab == 0 || tab == 1)
+          if (tab == 0 || tab == 2)
             StudioButton(
               label: c.t(
                 'Attendance history and disputes',
@@ -472,6 +473,17 @@ class _ClientHomeState extends State<ClientHome> {
           ),
         ),
         bookingRecords(limit: 2),
+        const SizedBox(height: StudioTokens.lg),
+        StudioHomeCalendar(
+          key: ValueKey('client-cal-$revision'),
+          api: api,
+          copy: c,
+          isCoach: false,
+          onOpenSession: (_) => setState(() {
+            tab = 2;
+            bookingView = 1;
+          }),
+        ),
       ];
     }
     if (tab == 1) {
